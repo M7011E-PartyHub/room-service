@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info:
+  title: PartyHub Room Service
+  version: 1.0.0
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+  /api/rooms/me:
+    get:
+      summary: Test auth endpoint (Stage 1)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authenticated user info
+        "401":
+          description: Unauthorized
