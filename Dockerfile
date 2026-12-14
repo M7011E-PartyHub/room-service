@@ -14,4 +14,5 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY openapi.yaml ./openapi.yaml
 EXPOSE 3002
+USER node
 CMD ["node", "dist/index.js"]

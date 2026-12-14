@@ -3,6 +3,10 @@ import { config } from '../config';
 
 export const redis = new Redis(config.redisUrl);
 
+redis.on('error', (err) => {
+  console.error('Redis connection error:', err);
+});
+
 export const roomKey = (code: string) => `room:${code}`;
 export const roomPlayersKey = (code: string) => `room:${code}:players`;
 

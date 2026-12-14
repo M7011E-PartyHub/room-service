@@ -3,12 +3,19 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { config } from '../config';
 
 const keycloakKeys = createRemoteJWKSet(new URL(config.jwksUri));
-const ALLOWED_ROLES = ['guest', 'player', 'host'];
+const ALLOWED_ROLES = new Set(['guest', 'player', 'host']);
 
 export interface AuthUser {
   sub: string;
   roles: string[];
   username?: string;
+}
+
+class ForbiddenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
 }
 
 declare global {
@@ -20,26 +27,24 @@ declare global {
 }
 
 export async function verifyKeycloakToken(token: string): Promise<AuthUser> {
-  const result = await jwtVerify(token, keycloakKeys, 
+  const {payload} = await jwtVerify(token, keycloakKeys, 
   { issuer: config.jwtIssuer }); 
 
-  const payload = result.payload;
-  const userId = payload.sub;
   const realmAccess = payload.realm_access as { roles?: string[] } | undefined;
   const roles = realmAccess?.roles ?? [];
 
-  const isAllowed = roles.some((role) => ALLOWED_ROLES.includes(role));
-  if (!userId || !isAllowed) {
-    throw new Error('User does not have an allowed role');
+  if (!payload.sub) {
+    throw new Error('Token missing subject (sub)');
+  }
+
+  if (!roles.some((r) => ALLOWED_ROLES.has(r))) {
+    throw new ForbiddenError('Forbidden: missing allowed role');
   }
 
   return {
-    sub: userId,
+    sub: payload.sub,
     roles,
-    username:
-      typeof payload.preferred_username === 'string'
-        ? payload.preferred_username
-        : undefined,
+    username: payload.preferred_username as string | undefined,
   };
 }
 
@@ -50,17 +55,20 @@ export async function requireAuth(
 ): Promise<void> {
   const authHeader = req.headers.authorization;
 
- if (!authHeader || !authHeader.startsWith('Bearer ')) {
+ if (!authHeader?.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Missing Bearer token' });
     return;
   }
 
-  const token = authHeader.replace('Bearer ', '');
-
   try {
-    req.user = await verifyKeycloakToken(token);
+    req.user = await verifyKeycloakToken(authHeader.slice(7));
     next();
-  } catch {
+  } catch (err) {
+    console.error('Auth error:', err);
+    if (err instanceof ForbiddenError) {
+      res.status(403).json({ error: err.message });
+      return;
+    }
     res.status(401).json({ error: 'Invalid or unauthorized token' });
   }
 }
