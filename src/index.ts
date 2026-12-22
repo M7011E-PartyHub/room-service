@@ -6,6 +6,7 @@ import path from 'path';
 import { config } from './config';
 import { redis } from './lib/redis';
 import { requireAuth } from './middleware/auth';
+import { roomsRouter } from './routes/rooms';
 
 const app = express();
 app.use(cors());
@@ -34,6 +35,8 @@ app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDoc));
 app.get('/api/rooms/me', requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
+
+app.use('/api/rooms', roomsRouter);
 
 app.listen(config.port, () => {
   console.log(`room-service listening on port ${config.port}`);
