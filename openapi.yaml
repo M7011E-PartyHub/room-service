@@ -11,10 +11,136 @@ components:
 paths:
   /health:
     get:
-      summary: Health check
+      summary: Liveness check
       responses:
         "200":
           description: OK
+  /ready:
+    get:
+      summary: Readiness check (Redis)
+      responses:
+        "200":
+          description: Ready
+        "503":
+          description: Redis unreachable
+  /api/rooms:
+    post:
+      summary: Create a new room
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                gameType:
+                  type: string
+                  example: trivia
+                maxPlayers:
+                  type: integer
+                  example: 8
+                nickname:
+                  type: string
+                  example: Bob
+      responses:
+        "201":
+          description: Room created
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+  /api/rooms/{code}:
+    get:
+      summary: Get room metadata and player list
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Room details
+        "404":
+          description: Room not found
+    patch:
+      summary: Update room settings or status (host only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                gameType:
+                  type: string
+                maxPlayers:
+                  type: integer
+                status:
+                  type: string
+                  enum: [lobby, playing, finished]
+      responses:
+        "200":
+          description: Room updated
+        "403":
+          description: Forbidden (not host)
+        "404":
+          description: Room not found
+        "409":
+          description: Conflict
+  /api/rooms/{code}/join:
+    post:
+      summary: Join an existing room
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nickname:
+                  type: string
+                  example: Alice
+      responses:
+        "200":
+          description: Joined room
+        "404":
+          description: Room not found
+        "409":
+          description: Room full or already started
+  /api/rooms/{code}/leave:
+    post:
+      summary: Leave a room
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Left room (or room closed if empty)
+        "404":
+          description: Room not found
   /api/rooms/me:
     get:
       summary: Test auth endpoint (Stage 1)
